@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: mosquitto-server
+    restart: always
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_log:/mosquitto/log
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: talan-soc-backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - SECRET_KEY=talan-mqtt-soc-secret-2026
+      - DATABASE_URL=sqlite:////app/backend/app.db
+      - MODEL_PATH=/home/mohamed-amara/talan-ml-detection/model/mqtt_detector.pkl
+      - SCHEMA_PATH=/home/mohamed-amara/talan-ml-detection/model/feature_names.pkl
+      - MQTT_BROKER_HOST=mosquitto
+      - MQTT_BROKER_PORT=1883
+      - DOCKER_CONTAINER_NAME=mosquitto-server
+      - LOG_FILE_PATH=/mosquitto/log/mosquitto.log
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /home/mohamed-amara/talan-ml-detection:/home/mohamed-amara/talan-ml-detection:ro
+      - mosquitto_log:/mosquitto/log:ro
+    depends_on:
+      - mosquitto
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: talan-soc-frontend
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  mosquitto_log:
